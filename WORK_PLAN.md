@@ -1,82 +1,56 @@
 # 目的
-`setup_v7_6.bat` に潜む「バグになりうる箇所」を、仕様を壊さず最小差分で修正し、静的検証および単体再現チェックで安全性を確認する。
+`setup_v7_6.bat` を `setup_v7_7.bat` にリネーム（`SETUP_VERSION=7.7`）し、調査で確認された高・中リスクの潜在バグを最小差分で修正・検証する。
 
 # 完了条件
-- 下記手順の承認済みステップがすべて完了していること。
-- 修正後、`setup_v7_6.bat` の `#<UPDATER>` / `#<POWERSHELL>` および埋め込みスクリプト（`env.ps1`, `install-profile.ps1`）の PowerShell 構文エラーが 0 件、JSON テンプレートが正常にパースできること。
-- 再現確認したエッジケース（`askpass` の `=` 始まり・先頭空白、`up` ルートパス、`Test-ProjectEnvUpdate` プレリリース文字列、`test` の `java.exe` 未導入・タイムアウト等）が意図通り動作すること。
-- 変更内容・検証結果・未検証項目（管理者権限でのフル実行、実サーバー SSH/SCP 等）が明示されていること。
+- `setup_v7_7.bat` にリネームされ、`SETUP_VERSION=7.7` に更新されていること。
+- ステップ 1・2 の修正が完了し、構文・JSON チェックがエラー 0 件であること。
+- 修正対象の再現チェック（`askpass` の特殊文字/先頭空白/`=` 始まり、標準入力タイムアウト、`test` の `java.exe` チェック、`up` のルートパス、`Test-ProjectEnvUpdate` の非標準タグ）が成功すること。
+- `PROJECT_MAP.md` のファイル名参照を `setup_v7_7.bat` に同期していること。
 
 # やらないこと
-- 全体の構造変更・モジュール分割・大規模リファクタリング。
-- 既存ユーザーの `cpp.json` に二重追記を起こす `"AtCoder Tempmlate"` キー名の変更。
-- `setup_v7_6.bat` の実際のフル実行（MSYS2/JDK 導入・`$PROFILE` 変更・ごみ箱移動を伴うため）。
+- ステップ 3（仕様判断が必要な A〜E）は未選択のため今回は変更しない（必要なら後続依頼で対応）。
+- 全体の構造変更・大規模リファクタリング。
+- `setup_v7_7.bat` のフル実行（管理者権限・環境変更を伴うため）。
 - `PROJECT_MAP.md` / `WORK_PLAN.md` のコミット。
 
 # 参照ファイル
 | パス | 読む理由 | 変更 |
 |---|---|---|
-| `PROJECT_MAP.md` | 全体構成・目的別参照先の確認 | 変更なし |
-| `setup_v7_6.bat` | バグ修正対象の単一本体スクリプト | 変更あり |
-
-# 調査で見つかった潜在バグ一覧（すべて実コード・再現確認済み）
-
-| 優先度 | 箇所（`setup_v7_6.bat`） | 現象・リスク | 再現状況 |
-|---|---|---|---|
-| 高 | `New-ProjectEnvPasswordAuth` (L875付近) | `SSH_ASKPASS` 用 bat が `<nul set /p "=!PROJENV_PW!"` のため、`=` 始まりパスワードで構文エラー・空出力、先頭空白が欠落 | 再現済み |
-| 高 | `Invoke-ProjectEnvCapture` (L1426付近) | `StandardInput.BaseStream.WriteAsync().Wait($TimeoutMs)` の戻り値を見ず `Close()` するため、タイムアウト時に詰まる・例外で隠れる恐れ | コード確認済み |
-| 中 | `test` (L1482付近) | `javac.exe` は存在確認しているが `java.exe` が未確認のため、未導入時に `$null.Source` で分かりにくいエラー | コード確認済み |
-| 中 | `up` (L1077付近) | `Path.GetDirectoryName($full)` が `$null`（ドライブルート指定等）になり、`TrimEnd('\')` で NullReferenceException | コード確認済み |
-| 中 | `Test-ProjectEnvUpdate` (L1953-1959) | `v7.7-beta` 等のプレリリースや 5 桁バージョンで `[version]` キャスト例外（catch で黙殺）。`#<UPDATER>` の検証と不一致 | 再現済み |
-| 中 | `Get-ProjectEnvUpConfig` (L906) | `PASSWORD` を `.Trim()` しており前後空白が欠落（`kutup.config` の `TrimEnd` と不一致。注: 生成コメントには「前後の空白は無視」と記載あり） | 再現済み |
-| 低 | `test` (L1464) | `$_.Out.Trim()` で絞っているため、空出力を期待するテストケースが黙って除外される（既定テンプレート末尾の空ケース除外との兼ね合い要確認） | コード確認済み |
-| 低 | `Add-Snippet` (L358) | キー重複判定が JSON 全体トークン一致のため、値に同名文字列があると追記をスキップする可能性 | コード確認済み |
-| 低 | `Remove-Leftovers` (L2207-2241) | `keep['']` に `README.md` / `PROJECT_MAP.md` / `WORK_PLAN.md` がないため、リポジトリ直下で再セットアップするとごみ箱へ移動される | コード確認済み |
-| 参考 | L122, 313, 472, 623, 693, 893, 1153, 1983, 2098, 2311 | メッセージ・コメント内の旧名 `setup_v7.bat` の表記残り（動作影響なし） | 確認済み |
+| `setup_v7_7.bat` | リネーム後の修正対象本体（旧 `setup_v7_6.bat`） | 変更あり |
+| `PROJECT_MAP.md` | ファイル名・バージョンの同期 | 変更あり |
 
 # 手順
 
-## ステップ1: 高リスク箇所の修正（`askpass`・標準入力タイムアウト）  [未着手]
-- やること:
-  - `New-ProjectEnvPasswordAuth` (L875付近): `set /p` を使わず、`=` 始まり・先頭空白（および必要に応じて `"`）を壊さずに標準出力へそのまま書く方式へ変更し、理由を日本語コメントで残す。
-    - 案: `.bat` から `powershell.exe -NoLogo -NoProfile -Command "[Console]::Out.Write($env:PROJENV_PW)"` を呼び出す（Windows 標準環境で追加依存なし）。
-  - `Invoke-ProjectEnvCapture` (L1426付近): `WriteAsync().Wait($TimeoutMs)` が `$false` のときは `Close()` を避け、タイムアウトフラグ付きで安全にプロセス終了させる。
-- 確認方法と期待結果:
-  - 切り出した `askpass` に `=abc` / ` abc` / `abc ` / `a!b%c` / `a&b` / `p"ss` を渡して完全一致することを確認。
-  - `Invoke-ProjectEnvCapture` 相当を通常入力・大容量入力タイムアウトで検証し、停止や未ハンドル例外なく戻ることを確認。
-  - 埋め込み `env.ps1` と `#<POWERSHELL>` の構文エラーが 0 件であること。
+## ステップ1: 計画更新と v7_7 リネーム  [完了]
+- やること: `git mv setup_v7_6.bat setup_v7_7.bat`、計画書更新。
+- 確認方法と期待結果: `git status` でリネーム状態になっていること。
 
-## ステップ2: 中リスク箇所の修正（`test`・`up`・更新確認）  [未着手]
+## ステップ2: 高リスク箇所と版番号の修正  [完了]
 - やること:
-  - `test` (L1482付近): `java.exe` の存在確認を追加し、未導入時は明確なエラーメッセージを出す。
-  - `up` (L1077付近): `GetDirectoryName($full)` が `$null` / 空のときのガードを追加する。
-  - `Test-ProjectEnvUpdate` (L1953-1959): `#<UPDATER>` と同じ `^\d+(\.\d+){0,3}$` 形式チェックを追加し、非標準タグ（`v7.7-beta` 等）を安全にスキップする。
-- 確認方法と期待結果:
-  - 構文チェック（PowerShell 5.1 パーサ）でエラー 0 件。
-  - 切り出した関数・ロジックで `v7.7-beta` / `v7.7` / `v7.6.1`、ルートパス指定、`java.exe` 不在時のエラー経路を確認。
+  - `SETUP_VERSION=7.6` → `7.7`
+  - `New-ProjectEnvPasswordAuth` (L875付近): `SSH_ASKPASS` 用 bat で `set /p` をやめ、`powershell.exe` 経由で `$env:PROJENV_PW` をそのまま標準出力へ書き出す（`=` 始まり・先頭空白・`"` 対応）。
+  - `Invoke-ProjectEnvCapture` (L1426付近): `WriteAsync().Wait($TimeoutMs)` が `$false` のときは `Close()` を避けてプロセスを終了させ、タイムアウトとして返す。
+- 確認方法と期待結果: 再現テスト・構文チェックでエラー 0 件。
 
-## ステップ3: 仕様判断が必要な箇所の調整（承認内容のみ実施）  [未着手]
-- やること（承認時に採否を決定）:
-  - (A) `Get-ProjectEnvUpConfig` (L906) の `PASSWORD` を `TrimEnd("`r", "`n")` に統一するか（`up_config.txt` コメントの「前後の空白は無視」と合わせて更新）。
-  - (B) `test` (L1464) の空出力ケース除外をどう扱うか（現状維持 / `=== output ===` があれば空出力も許可し、未記入テンプレートのみ除外）。
-  - (C) `Remove-Leftovers` (L2221) の保護リストに `README.md` 等の文書を残すか。
-  - (D) メッセージ内の旧名 `setup_v7.bat` 表記を `setup_v7_6.bat`（または動的取得ファイル名）へ統一するか。
-  - (E) `Add-Snippet` (L358) の重複判定をトップレベルキー限定にするか。
-- 確認方法と期待結果:
-  - 採用された項目ごとの最小ユニット検証（PowerShell 実行確認）と、全体の構文・JSON チェックがエラー 0 件であること。
-
-## ステップ4: 最終検証・設計書同期確認  [未着手]
+## ステップ3: 中リスク箇所の修正  [完了]
 - やること:
-  - `git diff --stat` と変更箇所の差分レビュー。
-  - `setup_v7_6.bat` 内の `#<UPDATER>` / `#<POWERSHELL>` / 埋め込み `env.ps1` / `install-profile.ps1` の構文チェック、および JSON 2 ファイルの `ConvertFrom-Json` チェックを実行。
-  - 構成変更がないため `PROJECT_MAP.md` は必要な補足更新のみ判断。
-- 確認方法と期待結果:
-  - すべての自動検証コマンドが成功し、未検証項目（管理者権限でのフル実行、実サーバー接続、実 VS Code 上の Code Runner 動作）を区別して報告できること。
+  - `up` (L1077付近): `GetDirectoryName($full)` が `$null` / 空のときのガード追加。
+  - `test` (L1482付近): `java.exe` 未導入時の存在チェック追加。
+  - `Test-ProjectEnvUpdate` (L1953-1959): 非標準タグ（`v7.7-beta` 等）の形式検証を追加。
+- 確認方法と期待結果: 再現テスト・構文チェックでエラー 0 件。
+
+## ステップ4: 構文・再現検証と差分確認  [完了]
+- やること: `#<UPDATER>` / `#<POWERSHELL>` / 埋め込み `env.ps1` / `install-profile.ps1` / JSON 2 種を検証し、`git diff --stat` を確認。
+- 確認方法と期待結果: すべてエラー 0 件、未検証事項を区別して記録。
+
+## ステップ5: 設計書のファイル名同期  [完了]
+- やること: `PROJECT_MAP.md` 内の `setup_v7_6.bat` / `7.6` を `setup_v7_7.bat` / `7.7` に更新し、修正反映を追記。
+- 確認方法と期待結果: 記載パスが実ファイルと一致。
 
 # 引き継ぎメモ
-- 静的構文チェック（修正前）: `UPDATER` / `POWERSHELL` / `envScript` / `profileInstaller` すべてエラー 0 件、`settingsJson` / `extensionsJson` 正常。
-- 修正前の実機再現で、`askpass` の `=abc`（構文エラー+空出力）・` abc`（先頭空白欠落）、`up_config` と `kutup.config` の `PASSWORD` 空白扱いの差、`Test-ProjectEnvUpdate` の `v7.7-beta` キャスト例外を確認済み。
-- コード中の「`setup_v7.bat`」表記や `"AtCoder Tempmlate"` 綴りゆれは実害の有無を切り分けて記載済み。
+- ユーザー選択: `setup_v7_6.bat` を `setup_v7_7.bat` にリネーム。ステップ 3（A〜E）はスキップされたため今回は未実施。
+- 修正前の `git mv` はサンドボックスの `.git/index.lock` 制限のため `Rename-Item` で実施（`git status` 上は `D setup_v7_6.bat` / `?? setup_v7_7.bat`）。
+- 未検証: 管理者権限でのフル実行、実サーバー SSH/SCP 接続、`java.exe` を PATH から外した状態での `test` 実行。
 
 # 履歴
-- （なし）
+- 2026-12-27: `setup_v7_6.bat` を `setup_v7_7.bat`（v7.7）へリネームし、高・中リスク潜在バグ 5 件を修正・検証完了。

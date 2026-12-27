@@ -4,7 +4,7 @@ chcp 65001 >nul
 set "SETUP_SELF=%~f0"
 set "SETUP_ROOT=%~dp0"
 rem Auto update settings. SETUP_REPO = owner/repository (empty = no check)
-set "SETUP_VERSION=7.6"
+set "SETUP_VERSION=7.7"
 set "SETUP_REPO=Lenuar011/Automated_Dev_Kit"
 
 net session >nul 2>&1
@@ -868,11 +868,9 @@ function global:New-ProjectEnvPasswordAuth {
         $sshpassPath = $sshpass.Source
         $useAuto = $true
     } else {
-        if ($Password.Contains('"')) {
-            throw 'PASSWORD に " が含まれているため自動入力できません。公開鍵認証を使うか、PASSWORD を空にして手入力してください。'
-        }
         $askpass = Join-Path ([System.IO.Path]::GetTempPath()) ('projenv_askpass_' + [guid]::NewGuid().ToString('N') + '.bat')
-        $askBat = '@echo off' + "`r`n" + 'setlocal EnableDelayedExpansion' + "`r`n" + '<nul set /p "=!PROJENV_PW!"' + "`r`n"
+        # cmd の set /p は先頭 '=' で構文エラーになり先頭空白も削るため、PowerShell 経由で環境変数をそのまま出力する
+        $askBat = '@echo off' + "`r`n" + 'powershell.exe -NoLogo -NoProfile -Command "try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch {}; [Console]::Out.Write($env:PROJENV_PW)"' + "`r`n"
         [System.IO.File]::WriteAllText($askpass, $askBat, (New-Object System.Text.ASCIIEncoding))
         $envVars['SSH_ASKPASS'] = $askpass
         $envVars['SSH_ASKPASS_REQUIRE'] = 'force'
@@ -1075,7 +1073,8 @@ function global:up {
         $cwd = (Get-Location).ProviderPath
         $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($src)
         $parentDir = [System.IO.Path]::GetDirectoryName($full)
-        if ($parentDir.TrimEnd('\') -ine $cwd.TrimEnd('\')) {
+        # ドライブルート指定時など GetDirectoryName が $null を返す場合の例外を防ぐ
+        if ([string]::IsNullOrEmpty($parentDir) -or ($parentDir.TrimEnd('\') -ine $cwd.TrimEnd('\'))) {
             Write-ProjectEnvError "カレントディレクトリ内のファイルのみ指定できます: $src"
             return
         }
@@ -1421,13 +1420,18 @@ function global:Invoke-ProjectEnvCapture {
     $p = [Diagnostics.Process]::Start($psi)
     $o = $p.StandardOutput.ReadToEndAsync()
     $e = $p.StandardError.ReadToEndAsync()
+    $inputTimedOut = $false
     try {
         $b = (New-Object Text.UTF8Encoding($false)).GetBytes($InputText)
         $w = $p.StandardInput.BaseStream.WriteAsync($b, 0, $b.Length)
-        [void]$w.Wait($TimeoutMs)
-        $p.StandardInput.Close()
+        if ($w.Wait($TimeoutMs)) {
+            $p.StandardInput.Close()
+        } else {
+            # 書き込み待ちでタイムアウトした場合は Close() で詰まらないよう即打ち切る
+            $inputTimedOut = $true
+        }
     } catch { }
-    $timeout = -not $p.WaitForExit($TimeoutMs)
+    $timeout = $inputTimedOut -or (-not $p.WaitForExit($TimeoutMs))
     if ($timeout) { try { $p.Kill() } catch { }; $p.WaitForExit() }
     return [pscustomobject]@{ ExitCode = $p.ExitCode; StdOut = $o.Result; StdErr = $e.Result; TimedOut = $timeout }
 }
@@ -1479,7 +1483,9 @@ function global:test {
         $passed = 0
         for ($i = 0; $i -lt $cases.Count; $i++) {
             if ($ext -eq '.java') {
-                $run = (Get-Command java.exe -CommandType Application | Select-Object -First 1).Source
+                $javaTool = Get-Command java.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+                if (-not $javaTool) { throw 'java が見つかりません。' }
+                $run = $javaTool.Source
                 $ra = @('-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', $tmp, $base)
             } else { $run = "$tmp\a.exe"; $ra = @() }
             $r = Invoke-ProjectEnvCapture -File $run -Arguments $ra -InputText $cases[$i].In -TimeoutMs 10000 -Wd $dir
@@ -1953,11 +1959,15 @@ function global:Test-ProjectEnvUpdate {
             $tag = [string]$rel.tag_name
             [IO.File]::WriteAllText($cache, $tag)
         }
-        $v = @(foreach ($t in @($tag, $version)) {
-            $p = @(($t -replace '^[vV]', '' -replace '_', '.').Split('.'))
+        # プレリリース等の非標準タグは [version] 変換に失敗するため先に形式を確認する
+        $v = @()
+        foreach ($t in @($tag, $version)) {
+            $norm = ([string]$t).Trim() -replace '^[vV]', '' -replace '_', '.'
+            if ($norm -notmatch '^\d+(\.\d+){0,3}$') { return }
+            $p = @($norm.Split('.'))
             while ($p.Count -lt 4) { $p += '0' }
-            [version]($p -join '.')
-        })
+            $v += [version]($p -join '.')
+        }
         if ($v[0] -le $v[1]) { return }
 
         Write-Host "[更新] 新しいバージョン $tag があります (現在 v$version)" -ForegroundColor Cyan

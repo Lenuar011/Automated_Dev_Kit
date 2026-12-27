@@ -6,21 +6,21 @@
 
 | やりたいこと | 開くファイル（行範囲） | 関連箇所 |
 |---|---|---|
-| プロジェクト概要の確認 | `README.md:1-4` | `setup_v7_6.bat:1-8` |
-| 管理者昇格・起動フロー・バージョン設定 | `setup_v7_6.bat:1-67` | `SETUP_VERSION=7.6`, `SETUP_REPO` |
-| 自動更新ロジック（GitHub Releases） | `setup_v7_6.bat:68-118` | `setup_v7_6.bat:1933-1981`（ターミナル起動時の更新確認） |
-| コンパイラ・JDK 導入・PATH 追加 | `setup_v7_6.bat:191-343` | `Install-CToolchain` (L272), `Install-Java` (L320) |
-| VS Code 設定・拡張・フォーマット・スニペット | `setup_v7_6.bat:344-533` | `$settingsJson` (L432), `$extensionsJson` (L461), `$clangFormat` (L471) |
-| ビルドバッチ（`build.bat`） | `setup_v7_6.bat:534-621` | `build` コマンド (`setup_v7_6.bat:670`) |
-| プロジェクト用 PowerShell コマンド（`tools\env.ps1`） | `setup_v7_6.bat:622-1981` | 下表のサブセクション参照 |
-| SSH/SCP 転送（`up` / `upall`） | `setup_v7_6.bat:806-1160` | `up` (L1039), `upall` (L1096), `up_config.txt` 生成 (L2340付近) |
-| AIS 提出・専用接続（`submit` / `aisnew`） | `setup_v7_6.bat:1173-1350`, `L1626-1725` | `tools\kutup.config` 生成 (`$projectTypes['ais']`) |
-| 自動テスト（`test` コマンド / `.test` 形式） | `setup_v7_6.bat:1440-1500`付近 | テンプレート生成は直前の `Get-ProjectEnvTestTemplateText` |
-| コマンド種別・モード切替・`help` | `setup_v7_6.bat:1500-1932` | `Initialize-ProjectEnvMode` (L1783), `help` (L1920) |
-| PowerShell プロファイル自動ローダー | `setup_v7_6.bat:1982-2115` | `tools\install-profile.ps1` |
-| セットアップ種別定義（`ais` / `atc`） | `setup_v7_6.bat:2116-2190` | `$projectTypes` (L2119) |
-| 不要ファイル掃除（ごみ箱移動） | `setup_v7_6.bat:2207-2241` | `Remove-Leftovers` (L2207) |
-| セットアップ実行メイン処理 | `setup_v7_6.bat:2242-2436` | 全生成物の書き出し・プロファイル登録 |
+| プロジェクト概要の確認 | `README.md:1-4` | `setup_v7_7.bat:1-8` |
+| 管理者昇格・起動フロー・バージョン設定 | `setup_v7_7.bat:1-67` | `SETUP_VERSION=7.7`, `SETUP_REPO` |
+| 自動更新ロジック（GitHub Releases） | `setup_v7_7.bat:68-118` | `setup_v7_7.bat:1940-1990`（ターミナル起動時の更新確認） |
+| コンパイラ・JDK 導入・PATH 追加 | `setup_v7_7.bat:191-343` | `Install-CToolchain` (L272), `Install-Java` (L320) |
+| VS Code 設定・拡張・フォーマット・スニペット | `setup_v7_7.bat:344-533` | `$settingsJson` (L432), `$extensionsJson` (L461), `$clangFormat` (L471) |
+| ビルドバッチ（`build.bat`） | `setup_v7_7.bat:534-621` | `build` コマンド (`setup_v7_7.bat:670`) |
+| プロジェクト用 PowerShell コマンド（`tools\env.ps1`） | `setup_v7_7.bat:622-1990` | 下表のサブセクション参照 |
+| SSH/SCP 転送（`up` / `upall`） | `setup_v7_7.bat:806-1160` | `up` (L1039), `upall` (L1096), `up_config.txt` 生成 (L2340付近) |
+| AIS 提出・専用接続（`submit` / `aisnew`） | `setup_v7_7.bat:1173-1350`, `L1626-1725` | `tools\kutup.config` 生成 (`$projectTypes['ais']`) |
+| 自動テスト（`test` コマンド / `.test` 形式） | `setup_v7_7.bat:1440-1500`付近 | テンプレート生成は直前の `Get-ProjectEnvTestTemplateText` |
+| コマンド種別・モード切替・`help` | `setup_v7_7.bat:1500-1940` | `Initialize-ProjectEnvMode` (L1783), `help` (L1920) |
+| PowerShell プロファイル自動ローダー | `setup_v7_7.bat:1990-2125` | `tools\install-profile.ps1` |
+| セットアップ種別定義（`ais` / `atc`） | `setup_v7_7.bat:2125-2200` | `$projectTypes` (L2119付近) |
+| 不要ファイル掃除（ごみ箱移動） | `setup_v7_7.bat:2215-2250` | `Remove-Leftovers` |
+| セットアップ実行メイン処理 | `setup_v7_7.bat:2250-2445` | 全生成物の書き出し・プロファイル登録 |
 
 ## 概要と技術スタック
 
@@ -36,12 +36,12 @@
 ```text
 Automated_Dev_Kit/
 ├── README.md         # プロジェクトの簡潔な説明（4行）
-└── setup_v7_6.bat    # 全機能を含む単一ファイル（CMD + 自動更新PS + 本体PS）
+└── setup_v7_7.bat    # 全機能を含む単一ファイル（CMD + 自動更新PS + 本体PS）
 ```
 
 > テストディレクトリ、ビルド設定、依存管理ファイル（`pyproject.toml` / `package.json` 等）は存在しない。
 
-## 主要モジュール（`setup_v7_6.bat` 内の構成）
+## 主要モジュール（`setup_v7_7.bat` 内の構成）
 
 単一ファイル内に3つの層が埋め込まれている。
 
@@ -60,7 +60,7 @@ Automated_Dev_Kit/
 
 ## エントリポイントとデータフロー
 
-1. ユーザーが `setup_v7_6.bat` を実行。
+1. ユーザーが `setup_v7_7.bat` を実行。
 2. 管理者権限がなければ自身を `RunAs` で再起動（L10-L15）。
 3. `#<UPDATER>` を `ScriptBlock` として実行。更新があれば `setup_update.tmp` を新ファイル名へ移動して制御を引き渡し、旧版を削除。
 4. `#<POWERSHELL>` を `ScriptBlock` として実行（引数 `-Root`）。
@@ -76,13 +76,13 @@ Automated_Dev_Kit/
 
 ## 実行・テスト・ビルドのコマンド
 
-- **実行（セットアップ）**: `setup_v7_6.bat` をダブルクリックまたは実行（未確認・管理者権限と環境変更を伴うため未実行）。
+- **実行（セットアップ）**: `setup_v7_7.bat` をダブルクリックまたは実行（未確認・管理者権限と環境変更を伴うため未実行）。
 - **ビルド**: なし（バッチ / PowerShell の単一スクリプト）。
 - **自動テスト**: リポジトリ内にテストスイートはなし（生成されるユーザー向け `test` コマンドのみ実装あり）。
 - **構文確認の仕組み**: セットアップ実行時に生成する `tools\env.ps1` と `tools\install-profile.ps1` に対し、`Parser::ParseInput` による構文チェック（L165）と JSON の `ConvertFrom-Json` チェックを行う。
 
 ## 確認時に見られた補足事項
 
-- 生成メッセージやコメントの一部に旧名 `setup_v7.bat` の表記が残っている（`setup_v7_6.bat` とは不一致）。
+- 生成メッセージやコメントの一部に旧名 `setup_v7.bat` の表記が残っている（`setup_v7_7.bat` とは不一致）。
 - `$cppSnippet` のスニペット名に `"AtCoder Tempmlate"` の綴りゆれがある。
 - `tools\kutup.config` と `up_config.txt` には平文 `PASSWORD=` 欄がある（本リポジトリには含まれず、セットアップ実行時に生成される）。
